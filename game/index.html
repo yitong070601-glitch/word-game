@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Cascade — a word game that never sits still</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    background: linear-gradient(160deg, #1b2a4a 0%, #14213d 45%, #3a1c4d 100%);
+    color: #f4f1ea; min-height: 100vh;
+  }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 18px 20px 28px; }
+  .hidden { display: none !important; }
+  .muted { color: #b9c0d4; }
+  button { font-family: inherit; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+
+  /* ---------- shared ---------- */
+  .card {
+    background: rgba(255,255,255,.07);
+    border: 1px solid rgba(255,255,255,.14);
+    border-radius: 16px;
+    box-shadow: 0 8px 30px rgba(0,0,0,.35);
+  }
+  .btn {
+    border: none; border-radius: 999px; padding: 13px 26px;
+    font-size: 17px; font-weight: 800; letter-spacing: .04em;
+    color: #1a2b12; background: linear-gradient(180deg, #b7f26d, #7ed957);
+    box-shadow: 0 4px 0 #4c9a2e, 0 8px 18px rgba(0,0,0,.35);
+  }
+  .btn:hover { filter: brightness(1.07); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #4c9a2e; }
+  .btn.ghost {
+    background: rgba(255,255,255,.10); color: #f4f1ea;
+    border: 1px solid rgba(255,255,255,.28); box-shadow: none;
+  }
+  .btn.small { padding: 9px 16px; font-size: 14px; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* ---------- title ---------- */
+  #screen-title { text-align: center; padding-top: 12px; }
+  .logo { font-size: 54px; font-weight: 900; letter-spacing: .01em; line-height: 1.02; margin: 2px 0 2px; }
+  .logo .w1 { color: #ffd23f; text-shadow: 0 4px 0 rgba(0,0,0,.25); }
+  .logo .w2 { color: #7ed957; text-shadow: 0 4px 0 rgba(0,0,0,.25); }
+  .tagline { font-size: 18px; color: #ffe9a8; margin: 2px 0 12px; font-weight: 600; }
+  .twist {
+    display: inline-block; text-align: left; max-width: 640px; margin: 0 auto 14px;
+    background: linear-gradient(90deg, rgba(255,210,63,.20), rgba(126,217,87,.14));
+    border: 1px solid rgba(255,210,63,.45); border-radius: 12px; padding: 10px 16px;
+    font-size: 15px; line-height: 1.45;
+  }
+  .twist b { color: #ffd23f; }
+  .title-btns { display: flex; gap: 14px; justify-content: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .howto { max-width: 680px; margin: 0 auto; text-align: left; padding: 12px 20px; }
+  .howto h2 { margin: 0 0 6px; font-size: 18px; color: #ffd23f; }
+  .howto ol { margin: 0; padding-left: 22px; line-height: 1.5; font-size: 14.5px; }
+  .howto li b { color: #b7f26d; }
+  .howto .keys { margin-top: 8px; font-size: 13.5px; color: #b9c0d4; }
+  .howto .keys kbd {
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3);
+    border-radius: 5px; padding: 1px 7px; font-family: inherit; color: #fff;
+  }
+  .title-foot { margin-top: 12px; font-size: 13px; color: #9aa3bb; }
+
+  /* ---------- play ---------- */
+  .hud { display: flex; gap: 12px; align-items: stretch; margin-bottom: 10px; flex-wrap: wrap; }
+  .hud .stat {
+    flex: 1 1 120px; padding: 7px 14px; text-align: center;
+  }
+  .hud .stat .lbl { font-size: 11.5px; letter-spacing: .14em; color: #b9c0d4; font-weight: 700; }
+  .hud .stat .val { font-size: 26px; font-weight: 900; line-height: 1.1; }
+  #hud-time.urgent { color: #ff6b6b; }
+  .targetbar { height: 8px; background: rgba(255,255,255,.14); border-radius: 99px; margin-top: 6px; overflow: hidden; }
+  #target-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #ffd23f, #7ed957); border-radius: 99px; transition: width .3s; }
+  #hud-combo .val { color: #ff9f1c; }
+  .combobar { height: 6px; background: rgba(255,255,255,.14); border-radius: 99px; margin-top: 6px; overflow: hidden; }
+  #combo-fill { height: 100%; width: 100%; background: #ff9f1c; }
+  #gold-banner {
+    text-align: center; font-weight: 800; color: #1a2b12; letter-spacing: .05em;
+    background: linear-gradient(90deg, #ffd23f, #ffb703); border-radius: 10px;
+    padding: 8px; margin-bottom: 12px; font-size: 15px;
+  }
+  .play-grid { display: flex; gap: 18px; align-items: flex-start; }
+  .board-col { flex: 0 0 400px; }
+  #grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+    background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 16px; padding: 10px;
+  }
+  .tile {
+    position: relative; aspect-ratio: 1; border-radius: 12px; border: none;
+    background: linear-gradient(180deg, #fdfdf8, #e9e4d2);
+    color: #22304a; font-size: 30px; font-weight: 900; line-height: 1;
+    box-shadow: 0 4px 0 #b9b29a, 0 6px 12px rgba(0,0,0,.3);
+    transition: transform .08s, background .12s, box-shadow .12s;
+    user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  .tile:hover { transform: translateY(-2px); }
+  .tile.sel {
+    background: linear-gradient(180deg, #ffe066, #ffb703); color: #3d2700;
+    box-shadow: 0 4px 0 #b97f00, 0 0 0 3px #ffd23f;
+    transform: translateY(-2px) scale(1.04);
+  }
+  .tile.sel-last { outline: 3px solid #fff; outline-offset: -3px; }
+  .tile.gold {
+    background: linear-gradient(180deg, #fff3b0, #ffd23f); color: #6b4e00;
+    box-shadow: 0 4px 0 #b98a00, 0 0 14px rgba(255,210,63,.75);
+  }
+  .tile.gold.sel { box-shadow: 0 4px 0 #b97f00, 0 0 0 3px #fff, 0 0 18px rgba(255,210,63,.9); }
+  .tile.hint { animation: hintpulse .7s ease-in-out infinite alternate; }
+  @keyframes hintpulse { from { box-shadow: 0 4px 0 #b9b29a, 0 0 0 2px #7ed957; } to { box-shadow: 0 4px 0 #b9b29a, 0 0 0 4px #7ed957, 0 0 18px #7ed957; } }
+  .tile .ord {
+    position: absolute; top: 3px; left: 6px; font-size: 12px; font-weight: 800; color: #7a5b00;
+  }
+  .wordbar { margin-top: 10px; text-align: center; }
+  #current-word {
+    font-size: 26px; font-weight: 900; letter-spacing: .14em; min-height: 32px;
+    color: #ffd23f;
+  }
+  #current-word.empty { color: #8b93a9; font-size: 17px; letter-spacing: .02em; font-weight: 600; padding-top: 8px; }
+  .message { min-height: 22px; font-size: 15px; font-weight: 600; margin: 4px 0 10px; text-align: center; }
+  .message.good { color: #b7f26d; }
+  .message.bad { color: #ff8f8f; }
+  .message.info { color: #cfd6e6; }
+  .controls { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .side-col { flex: 1 1 240px; }
+  .side-col .card { padding: 14px 16px; margin-bottom: 14px; }
+  .side-col h3 { margin: 0 0 8px; font-size: 14px; letter-spacing: .12em; color: #ffd23f; }
+  #words-list { list-style: none; margin: 0; padding: 0; font-size: 15px; line-height: 1.8; }
+  #words-list li { display: flex; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,.12); }
+  #words-list li span { color: #b7f26d; font-weight: 700; }
+  .mini-rules { font-size: 14px; line-height: 1.65; color: #d5dae8; margin: 0; padding-left: 18px; }
+  .mini-rules b { color: #ffd23f; }
+  .quit-row { text-align: center; }
+
+  /* ---------- results ---------- */
+  #screen-results { text-align: center; padding-top: 22px; }
+  #screen-results h1 { font-size: 44px; margin: 4px 0; }
+  #res-verdict { font-size: 20px; color: #ffe9a8; font-weight: 700; margin: 4px 0 20px; }
+  .res-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; max-width: 760px; margin: 0 auto 18px; }
+  .res-grid .stat { padding: 14px 8px; }
+  .res-grid .lbl { font-size: 11.5px; letter-spacing: .12em; color: #b9c0d4; font-weight: 700; }
+  .res-grid .val { font-size: 30px; font-weight: 900; }
+  .res-grid .val.small { font-size: 20px; padding-top: 6px; }
+  .res-list-wrap { max-width: 520px; margin: 0 auto 22px; text-align: left; padding: 14px 18px; }
+  .res-list-wrap h3 { margin: 0 0 6px; color: #ffd23f; font-size: 15px; letter-spacing: .1em; }
+  #res-list { list-style: none; margin: 0; padding: 0; columns: 2; font-size: 15px; line-height: 1.9; }
+  #res-list li { display: flex; justify-content: space-between; gap: 8px; break-inside: avoid; }
+  #res-list li span { color: #b7f26d; font-weight: 700; }
+  .res-btns { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+
+  @media (max-width: 860px) {
+    .play-grid { flex-direction: column; }
+    .board-col { flex-basis: auto; width: 100%; max-width: 420px; margin: 0 auto; }
+    .side-col { width: 100%; }
+    .logo { font-size: 46px; }
+    .res-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <!-- ============ TITLE ============ -->
+  <section id="screen-title" aria-label="Word Cascade title screen">
+    <div class="logo"><span class="w1">WORD</span> <span class="w2">CASCADE</span></div>
+    <p class="tagline">A word game that never sits still.</p>
+    <div class="twist">🌊 <b>The twist:</b> every word you spell makes its tiles <b>POP</b> — and fresh letters
+      <b>cascade down</b> from above, so the board reinvents itself after every word. Chain words fast to
+      build a <b>×5 combo</b>, and every 5th word triggers a <b>GOLD RUSH</b> of rare high-value letters.</div>
+    <div class="title-btns">
+      <button id="btn-start" class="btn" type="button">▶&nbsp; PLAY</button>
+      <button id="btn-how" class="btn ghost" type="button">HOW TO PLAY</button>
+    </div>
+    <div id="howto" class="card howto">
+      <h2>How to play</h2>
+      <ol>
+        <li><b>Spell words</b> — click or drag across neighbouring tiles (including diagonals). Words need <b>3+ letters</b> and must be real words.</li>
+        <li><b>Submit</b> with the SUBMIT button or <b>Enter</b>. Longer words and rare letters (J, Q, X, Z) score more.</li>
+        <li><b>Watch the cascade</b> — used tiles pop and new letters rain down. The board never runs dry.</li>
+        <li><b>Chain combos</b> — spell another word within 6 seconds to raise your multiplier up to <b>×5</b>.</li>
+        <li><b>Gold Rush</b> — every 5th word rains rare gold letters onto the board, worth <b>double</b>.</li>
+        <li><b>Level up</b> — hit the level target before the 2-minute timer runs out to earn +25s and a fresh board.</li>
+        <li><b>Stuck?</b> 💡 Hint highlights a word (−10 pts), 🔀 Shuffle rearranges the board. Both recharge in seconds.</li>
+      </ol>
+      <p class="keys"><kbd>Enter</kbd> submit &nbsp; <kbd>Esc</kbd> clear &nbsp; <kbd>H</kbd> hint &nbsp; <kbd>S</kbd> shuffle &nbsp; <kbd>R</kbd> play again</p>
+    </div>
+    <p class="title-foot">2,400+ real words · zero installs · runs fully offline in your browser</p>
+  </section>
+
+  <!-- ============ PLAY ============ -->
+  <section id="screen-play" class="hidden" aria-label="Word Cascade game">
+    <div class="hud">
+      <div class="card stat"><div class="lbl">SCORE</div><div class="val" id="hud-score">0</div></div>
+      <div class="card stat"><div class="lbl">TIME LEFT</div><div class="val" id="hud-time">2:00</div></div>
+      <div class="card stat"><div class="lbl" id="hud-level">LEVEL 1</div><div class="val" style="font-size:19px;padding-top:6px" id="hud-target">0 / 150 pts</div><div class="targetbar"><div id="target-fill"></div></div></div>
+      <div class="card stat hidden" id="hud-combo"><div class="lbl">COMBO</div><div class="val">×1</div><div class="combobar"><div id="combo-fill"></div></div></div>
+    </div>
+    <div id="gold-banner" class="hidden">⭐ GOLD RUSH — rare letters raining in, worth DOUBLE! ⭐</div>
+    <div class="play-grid">
+      <div class="board-col">
+        <div id="grid" role="group" aria-label="Letter grid"></div>
+        <div class="wordbar">
+          <div id="current-word" class="empty">Click or drag tiles to spell a word</div>
+          <p id="message" class="message info">Find words — 3 letters or more!</p>
+          <div class="controls">
+            <button id="btn-submit" class="btn" type="button" disabled>SUBMIT</button>
+            <button id="btn-clear" class="btn ghost small" type="button">CLEAR</button>
+            <button id="btn-hint" class="btn ghost small" type="button">💡 HINT (−10)</button>
+            <button id="btn-shuffle" class="btn ghost small" type="button">🔀 SHUFFLE</button>
+          </div>
+        </div>
+      </div>
+      <div class="side-col">
+        <div class="card">
+          <h3>WORDS FOUND · <span id="words-count">0 words</span></h3>
+          <ul id="words-list"></ul>
+        </div>
+        <div class="card">
+          <h3>THE TWIST, IN SHORT</h3>
+          <ul class="mini-rules">
+            <li>Words <b>pop</b> — new letters <b>cascade</b> down.</li>
+            <li>Chain words in 6s for up to <b>×5 combo</b>.</li>
+            <li>Every 5th word = <b>GOLD RUSH</b> (rare letters ×2).</li>
+            <li>Hit the target to <b>level up</b>: +25s, fresh board.</li>
+          </ul>
+        </div>
+        <div class="quit-row">
+          <button id="btn-mute" class="btn ghost small" type="button">🔊 SOUND ON</button>
+          <button id="btn-quit" class="btn ghost small" type="button">END ROUND</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ RESULTS ============ -->
+  <section id="screen-results" class="hidden" aria-label="Results">
+    <h1>⏱ TIME'S UP!</h1>
+    <p id="res-verdict">🌱 Warm-up done — the letters are waiting.</p>
+    <div class="res-grid">
+      <div class="card stat"><div class="lbl">FINAL SCORE</div><div class="val" id="res-score">0</div></div>
+      <div class="card stat"><div class="lbl">LEVEL REACHED</div><div class="val" id="res-level">1</div></div>
+      <div class="card stat"><div class="lbl">WORDS FOUND</div><div class="val" id="res-words">0</div></div>
+      <div class="card stat"><div class="lbl">ACCURACY</div><div class="val" id="res-accuracy">100%</div></div>
+    </div>
+    <div class="res-grid" style="grid-template-columns: repeat(2, 1fr); max-width: 520px;">
+      <div class="card stat"><div class="lbl">BEST WORD</div><div class="val small" id="res-best">—</div></div>
+      <div class="card stat"><div class="lbl">LONGEST WORD</div><div class="val small" id="res-longest">—</div></div>
+    </div>
+    <div class="card res-list-wrap">
+      <h3>YOUR WORDS</h3>
+      <ul id="res-list"></ul>
+    </div>
+    <div class="res-btns">
+      <button id="btn-again" class="btn" type="button">↻&nbsp; PLAY AGAIN (R)</button>
+      <button id="btn-menu" class="btn ghost" type="button">TITLE SCREEN</button>
+    </div>
+  </section>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
